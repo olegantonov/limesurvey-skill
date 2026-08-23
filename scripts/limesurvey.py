@@ -43,14 +43,17 @@ def cmd_list_surveys(args):
     config = get_config()
     
     with LimeSurveySession(config['url'], config['username'], config['password']) as client:
-        surveys = client.call('list_surveys', client.session_key, args.username)
+        params = [client.session_key]
+        if args.username:
+            params.append(args.username)
+        surveys = client.call('list_surveys', *params)
         
         if not surveys:
             print("No surveys found")
             return
         
         if args.json:
-            print(json.dumps(surveys, indent=2))
+            print(json.dumps(surveys, indent=2, ensure_ascii=False))
         else:
             print(f"{'ID':<10} {'Active':<8} {'Title'}")
             print("-" * 80)
@@ -81,12 +84,19 @@ def cmd_export_responses(args):
             print(f"Error: {result['status']}", file=sys.stderr)
             sys.exit(1)
         
-        # Decode base64 response
+        binary_format = args.format in {'pdf', 'xls', 'doc'}
+        if binary_format:
+            if not args.output:
+                raise LimeSurveyError(
+                    f"--output is required for binary format {args.format}"
+                )
+            Path(args.output).write_bytes(client.decode_base64_bytes(result))
+            print(f"Exported to: {args.output}")
+            return
+
         decoded = client.decode_base64(result)
-        
         if args.output:
-            with open(args.output, 'w', encoding='utf-8') as f:
-                f.write(decoded)
+            Path(args.output).write_text(decoded, encoding='utf-8')
             print(f"Exported to: {args.output}")
         else:
             print(decoded)
@@ -112,7 +122,7 @@ def cmd_list_participants(args):
             return
         
         if args.json:
-            print(json.dumps(participants, indent=2))
+            print(json.dumps(participants, indent=2, ensure_ascii=False))
         else:
             print(f"{'Token ID':<10} {'Token':<20} {'Email'}")
             print("-" * 80)
@@ -147,7 +157,7 @@ def cmd_add_participants(args):
             args.create_token
         )
         
-        print(json.dumps(result, indent=2))
+        print(json.dumps(result, indent=2, ensure_ascii=False))
 
 
 def cmd_invite_participants(args):
@@ -167,7 +177,7 @@ def cmd_invite_participants(args):
             token_ids
         )
         
-        print(json.dumps(result, indent=2))
+        print(json.dumps(result, indent=2, ensure_ascii=False))
 
 
 def cmd_activate_survey(args):
@@ -184,7 +194,7 @@ def cmd_activate_survey(args):
         if isinstance(result, dict) and 'status' in result:
             print(f"Status: {result['status']}")
         else:
-            print(json.dumps(result, indent=2))
+            print(json.dumps(result, indent=2, ensure_ascii=False))
 
 
 def cmd_get_summary(args):
@@ -200,7 +210,7 @@ def cmd_get_summary(args):
         )
         
         if isinstance(result, dict):
-            print(json.dumps(result, indent=2))
+            print(json.dumps(result, indent=2, ensure_ascii=False))
         else:
             print(f"{args.stat_name}: {result}")
 
@@ -222,7 +232,7 @@ def main():
     # export-responses
     p_export = subparsers.add_parser('export-responses', help='Export survey responses')
     p_export.add_argument('survey_id', type=int, help='Survey ID')
-    p_export.add_argument('--format', default='csv', choices=['csv', 'pdf', 'xls', 'json'], help='Export format')
+    p_export.add_argument('--format', default='csv', choices=['csv', 'pdf', 'xls', 'doc', 'json'], help='Export format')
     p_export.add_argument('--language', help='Language code')
     p_export.add_argument('--completion-status', default='all', choices=['all', 'complete', 'incomplete'])
     p_export.add_argument('--heading-type', default='code', choices=['code', 'full', 'abbreviated'])
@@ -244,7 +254,10 @@ def main():
     p_add = subparsers.add_parser('add-participants', help='Add participants to survey')
     p_add.add_argument('survey_id', type=int, help='Survey ID')
     p_add.add_argument('--file', help='JSON file with participant data (default: stdin)')
-    p_add.add_argument('--create-token', action='store_true', default=True, help='Create access tokens')
+    token_group = p_add.add_mutually_exclusive_group()
+    token_group.add_argument('--create-token', dest='create_token', action='store_true', help='Create access tokens (default)')
+    token_group.add_argument('--no-create-token', dest='create_token', action='store_false', help='Do not create access tokens')
+    p_add.set_defaults(create_token=True)
     p_add.set_defaults(func=cmd_add_participants)
     
     # invite-participants

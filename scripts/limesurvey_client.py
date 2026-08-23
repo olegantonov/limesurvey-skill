@@ -6,6 +6,7 @@ JSON-RPC client for LimeSurvey automation
 
 import json
 import base64
+import binascii
 from urllib import request as urllib_request
 from urllib.error import HTTPError, URLError
 
@@ -26,7 +27,7 @@ class LimeSurveyClient:
         client.release_session_key(session_key)
     """
     
-    def __init__(self, url):
+    def __init__(self, url, timeout=30):
         """
         Initialize the LimeSurvey client
         
@@ -35,6 +36,7 @@ class LimeSurveyClient:
                  Example: https://example.com/index.php/admin/remotecontrol
         """
         self.url = url
+        self.timeout = timeout
         self.request_id = 0
         
     def call(self, method, *params):
@@ -72,7 +74,7 @@ class LimeSurveyClient:
         )
         
         try:
-            with urllib_request.urlopen(req) as response:
+            with urllib_request.urlopen(req, timeout=self.timeout) as response:
                 result = json.loads(response.read().decode('utf-8'))
                 
                 if 'error' in result and result['error']:
@@ -122,7 +124,14 @@ class LimeSurveyClient:
         """
         return self.call('release_session_key', session_key)
     
-    def decode_base64(self, encoded_data):
+    def decode_base64_bytes(self, encoded_data):
+        """Decode base64-encoded API data and return raw bytes."""
+        try:
+            return base64.b64decode(encoded_data, validate=True)
+        except (binascii.Error, TypeError, ValueError) as exc:
+            raise LimeSurveyError(f"Invalid base64 response: {exc}") from exc
+
+    def decode_base64(self, encoded_data, encoding='utf-8'):
         """
         Decode base64-encoded data from export functions
         
@@ -132,7 +141,12 @@ class LimeSurveyClient:
         Returns:
             Decoded string
         """
-        return base64.b64decode(encoded_data).decode('utf-8')
+        try:
+            return self.decode_base64_bytes(encoded_data).decode(encoding)
+        except UnicodeDecodeError as exc:
+            raise LimeSurveyError(
+                "Export is not valid text; use decode_base64_bytes() for binary data"
+            ) from exc
 
 
 # Context manager support
@@ -145,8 +159,8 @@ class LimeSurveySession:
             surveys = client.call('list_surveys', client.session_key)
     """
     
-    def __init__(self, url, username, password, plugin='Authdb'):
-        self.client = LimeSurveyClient(url)
+    def __init__(self, url, username, password, plugin='Authdb', timeout=30):
+        self.client = LimeSurveyClient(url, timeout=timeout)
         self.username = username
         self.password = password
         self.plugin = plugin
@@ -158,6 +172,7 @@ class LimeSurveySession:
             self.password, 
             self.plugin
         )
+        self.password = None
         self.client.session_key = self.session_key  # Store for convenience
         return self.client
         
@@ -165,6 +180,6 @@ class LimeSurveySession:
         if self.session_key:
             try:
                 self.client.release_session_key(self.session_key)
-            except:
+            except LimeSurveyError:
                 pass  # Ignore errors on cleanup
         return False

@@ -1,236 +1,118 @@
-# LimeSurvey Skill for OpenClaw
+# LimeSurvey Agent Skill
 
-> **Automate LimeSurvey operations via RemoteControl 2 API**
+A portable [Agent Skills](https://agentskills.io) package for automating
+LimeSurvey through the official RemoteControl 2 JSON-RPC API. The skill uses
+standard `SKILL.md`, `scripts/`, and `references/` conventions and contains no
+runtime dependency on a specific model or agent framework.
 
-Complete OpenClaw skill for managing LimeSurvey surveys, participants, responses, and more through the official JSON-RPC API.
+## Capabilities
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![OpenClaw](https://img.shields.io/badge/OpenClaw-Skill-blue)](https://openclaw.ai)
-[![LimeSurvey API](https://img.shields.io/badge/LimeSurvey-RemoteControl%202-green)](https://api.limesurvey.org/)
+- Discover surveys and retrieve summary statistics
+- Export responses as CSV, JSON, PDF, XLS, or DOC
+- List and add participants
+- Send invitations to selected or pending participants
+- Activate surveys
+- Use the bundled Python client for additional RemoteControl methods
 
-## Features
+## Requirements
 
-✅ **Survey Management**
-- List, activate, copy, delete, import surveys
-- Get statistics and summaries
+- Python 3.8 or newer
+- A LimeSurvey instance with RemoteControl 2 enabled
+- A least-privilege LimeSurvey account
+- Network access to the configured endpoint
 
-✅ **Participant Management**
-- Batch add participants (CSV/JSON)
-- Send invitations and reminders
-- Filter by custom attributes
+The implementation uses only the Python standard library.
 
-✅ **Response Export**
-- Formats: CSV, Excel, PDF, JSON
-- Filters: complete/incomplete, by token, by period
-- Automatic Base64 decoding
+## Installation
 
-✅ **Questions & Groups**
-- Full CRUD operations
-- Import from .lsq files
+Install the complete repository as one directory named `limesurvey-skill`.
 
-✅ **Reports & Analytics**
-- Statistics in PDF/Excel with charts
-- Submission timelines
-- Fieldmap for analysis
-
-## Quick Start
-
-### Installation
-
-For OpenClaw users:
-
-1. Download the skill:
-   ```bash
-   clawhub install limesurvey
-   ```
-
-2. Configure credentials:
-   ```bash
-   export LIMESURVEY_URL='https://survey.example.com/index.php/admin/remotecontrol'
-   export LIMESURVEY_USER='admin'
-   export LIMESURVEY_PASSWORD='password'
-   ```
-
-### CLI Usage
+For Claude Code:
 
 ```bash
-# List all surveys
-python3 skills/limesurvey/scripts/limesurvey.py list-surveys
-
-# Export responses
-python3 skills/limesurvey/scripts/limesurvey.py export-responses 123456 --format csv -o responses.csv
-
-# List participants
-python3 skills/limesurvey/scripts/limesurvey.py list-participants 123456 --limit 100
-
-# Send invitations
-python3 skills/limesurvey/scripts/limesurvey.py invite-participants 123456
-
-# Activate survey
-python3 skills/limesurvey/scripts/limesurvey.py activate-survey 123456
-
-# Get summary statistics
-python3 skills/limesurvey/scripts/limesurvey.py get-summary 123456
+git clone https://github.com/olegantonov/limesurvey-skill.git \
+  ~/.claude/skills/limesurvey-skill
 ```
 
-### Python API
+For Codex:
+
+```bash
+git clone https://github.com/olegantonov/limesurvey-skill.git \
+  ~/.codex/skills/limesurvey-skill
+```
+
+For another Agent Skills-compatible client, copy or clone the repository into
+that client's skills directory. An agent without automatic skill discovery can
+still read `SKILL.md` and run the bundled scripts when it has filesystem, shell,
+and network access.
+
+## Configuration
+
+Keep credentials outside prompts and source control:
+
+```bash
+export LIMESURVEY_URL='https://survey.example.com/index.php/admin/remotecontrol'
+export LIMESURVEY_USER='service_account_username'
+export LIMESURVEY_PASSWORD='service_account_password'
+```
+
+## CLI examples
+
+Run commands from the repository root, or use absolute script paths:
+
+```bash
+python3 scripts/limesurvey.py list-surveys
+python3 scripts/limesurvey.py get-summary 123456
+python3 scripts/limesurvey.py list-participants 123456 --limit 100
+python3 scripts/limesurvey.py export-responses 123456 --format csv -o responses.csv
+python3 scripts/limesurvey.py add-participants 123456 --file participants.json
+python3 scripts/limesurvey.py invite-participants 123456 --token-ids 1,2,3
+python3 scripts/limesurvey.py activate-survey 123456
+```
+
+Invitations, participant changes, activation, and deletion are remote mutations.
+Review the target survey and intended scope before running them.
+
+## Python example
 
 ```python
 from scripts.limesurvey_client import LimeSurveySession
 
-url = 'https://survey.example.com/index.php/admin/remotecontrol'
+with LimeSurveySession(endpoint, username, password) as client:
+    surveys = client.call("list_surveys", client.session_key)
+```
 
-with LimeSurveySession(url, 'admin', 'password') as client:
-    # List surveys
-    surveys = client.call('list_surveys', client.session_key)
-    
-    # Export responses
-    encoded = client.call('export_responses', client.session_key, 
-                         survey_id, 'csv', None, 'complete')
-    csv_data = client.decode_base64(encoded)
-    
-    # Add participants
-    participants = [
-        {"email": "user@example.com", "firstname": "John", "lastname": "Doe"}
-    ]
-    result = client.call('add_participants', client.session_key, 
-                        survey_id, participants)
+Use `client.decode_base64(...)` for text exports and
+`client.decode_base64_bytes(...)` for PDF, XLS, DOC, or other binary exports.
+
+## Project structure
+
+```text
+limesurvey-skill/
+├── SKILL.md
+├── README.md
+├── LICENSE
+├── scripts/
+│   ├── limesurvey.py
+│   └── limesurvey_client.py
+├── references/
+│   ├── api_reference.md
+│   └── examples.md
+└── tests/
+    └── test_limesurvey_client.py
 ```
 
 ## Documentation
 
-- **[SKILL.md](SKILL.md)** - Main guide with common workflows
-- **[API Reference](references/api_reference.md)** - Complete function reference (50+ functions)
-- **[Examples](references/examples.md)** - Practical code examples
-
-## Structure
-
-```
-limesurvey/
-├── SKILL.md                      # Main skill guide
-├── README.md                     # This file
-├── scripts/
-│   ├── limesurvey_client.py     # JSON-RPC Python client
-│   └── limesurvey.py            # CLI executable
-└── references/
-    ├── api_reference.md          # Complete API reference
-    └── examples.md               # Practical examples
-```
-
-## Requirements
-
-- Python 3.6+
-- LimeSurvey instance with RemoteControl 2 API enabled
-- Valid LimeSurvey credentials
-
-**No external dependencies** - Uses only Python standard library.
-
-## Common Workflows
-
-### Batch Import Participants
-
-```python
-import csv
-
-participants = []
-with open('participants.csv', 'r') as f:
-    reader = csv.DictReader(f)
-    for row in reader:
-        participants.append({
-            'email': row['email'],
-            'firstname': row['firstname'],
-            'lastname': row['lastname']
-        })
-
-with LimeSurveySession(url, username, password) as client:
-    result = client.call('add_participants', client.session_key, 
-                        survey_id, participants, True)
-    print(f"Added {len(result)} participants")
-```
-
-### Daily Response Export
-
-```python
-with LimeSurveySession(url, username, password) as client:
-    encoded = client.call('export_responses', client.session_key,
-                         survey_id, 'csv', None, 'complete')
-    
-    csv_data = client.decode_base64(encoded)
-    
-    with open(f'responses_{date.today()}.csv', 'w') as f:
-        f.write(csv_data)
-```
-
-### Send Reminders to Incomplete
-
-```python
-with LimeSurveySession(url, username, password) as client:
-    # Get incomplete tokens
-    participants = client.call('list_participants', client.session_key,
-                              survey_id, 0, 1000, False, False,
-                              {'completed': 'N'})
-    
-    token_ids = [p['tid'] for p in participants]
-    
-    # Send reminders
-    result = client.call('remind_participants', client.session_key, 
-                        survey_id, token_ids)
-```
-
-## API Coverage
-
-This skill covers **50+ API functions** including:
-
-- Session: `get_session_key`, `release_session_key`
-- Surveys: `list_surveys`, `activate_survey`, `copy_survey`, `import_survey`, `get_summary`
-- Participants: `add_participants`, `list_participants`, `invite_participants`, `remind_participants`
-- Responses: `export_responses`, `add_response`, `update_response`, `delete_response`
-- Questions/Groups: `list_questions`, `add_group`, `import_question`
-- Export: `export_statistics`, `export_timeline`, `get_fieldmap`
-
-See [API Reference](references/api_reference.md) for complete documentation.
-
-## Error Handling
-
-```python
-from scripts.limesurvey_client import LimeSurveyError
-
-try:
-    with LimeSurveySession(url, username, password) as client:
-        result = client.call('activate_survey', client.session_key, survey_id)
-        
-        if isinstance(result, dict) and 'status' in result:
-            print(f"Error: {result['status']}")
-        else:
-            print("Success!")
-            
-except LimeSurveyError as e:
-    print(f"API error: {e}")
-```
-
-## About OpenClaw
-
-[OpenClaw](https://openclaw.ai) is an AI agent framework with modular skills. This skill enables AI agents to automate LimeSurvey operations.
-
-## Resources
-
-- [Official LimeSurvey API Documentation](https://api.limesurvey.org/classes/remotecontrol-handle.html)
-- [RemoteControl 2 Manual](https://www.limesurvey.org/manual/RemoteControl_2_API)
-- [OpenClaw Documentation](https://docs.openclaw.ai)
-- [ClawHub - Skill Repository](https://clawhub.com)
-
-## Contributing
-
-Contributions welcome! Please open an issue or PR.
+- [Skill instructions](SKILL.md)
+- [RemoteControl method reference](references/api_reference.md)
+- [Practical examples](references/examples.md)
+- [Agent Skills specification](https://agentskills.io/specification)
+- [LimeSurvey RemoteControl 2 manual](https://www.limesurvey.org/manual/RemoteControl_2_API)
+- [LimeSurvey API reference](https://api.limesurvey.org/classes/remotecontrol-handle.html)
 
 ## License
 
-MIT License - See LICENSE file for details
+MIT License. See [LICENSE](LICENSE).
 
-## Author
-
-Created by **Daniel Marques** ([@olegantonov](https://github.com/olegantonov))
-
----
-
-**Made for survey automation**
+Created by **Daniel Marques** ([@olegantonov](https://github.com/olegantonov)).

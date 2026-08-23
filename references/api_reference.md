@@ -21,7 +21,7 @@ Create a new session key. **Mandatory for all API calls.**
 
 **Example:**
 ```python
-session_key = client.get_session_key('admin', 'password')
+session_key = client.get_session_key(username, password)
 ```
 
 ### release_session_key(session_key)

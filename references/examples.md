@@ -7,11 +7,13 @@ Practical code examples for common tasks.
 All examples assume the client is already initialized:
 
 ```python
+import os
+
 from limesurvey_client import LimeSurveySession
 
-url = 'https://survey.example.com/index.php/admin/remotecontrol'
-username = 'admin'
-password = 'password'
+url = os.environ['LIMESURVEY_URL']
+username = os.environ['LIMESURVEY_USER']
+password = os.environ['LIMESURVEY_PASSWORD']
 
 with LimeSurveySession(url, username, password) as client:
     # Your code here
