@@ -58,6 +58,33 @@ class LimeSurveyClientTests(unittest.TestCase):
         with self.assertRaises(LimeSurveyError):
             client.decode_base64_bytes("not base64")
 
+    @patch("limesurvey_client.urllib_request.urlopen")
+    def test_rejects_plain_http_and_invalid_urls(self, mock_urlopen):
+        for url in (
+            "http://survey.example/rpc",
+            "HTTP://survey.example/rpc",
+            "file:///etc/passwd",
+            "survey.example/rpc",
+            "https://",
+            "",
+        ):
+            with self.subTest(url=url):
+                with self.assertRaises(LimeSurveyError) as ctx:
+                    LimeSurveyClient(url)
+                self.assertIn("https://", str(ctx.exception))
+        mock_urlopen.assert_not_called()
+
+    def test_accepts_https_and_local_http(self):
+        for url in (
+            "https://survey.example/rpc",
+            "HTTPS://survey.example/rpc",
+            "http://localhost/index.php/admin/remotecontrol",
+            "http://127.0.0.1:8080/rpc",
+            "http://[::1]:8080/rpc",
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(LimeSurveyClient(url).url, url)
+
     @patch("limesurvey.LimeSurveySession")
     @patch("limesurvey.get_config")
     def test_binary_export_writes_bytes(self, mock_config, mock_session):

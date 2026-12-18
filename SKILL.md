@@ -40,7 +40,8 @@ export LIMESURVEY_PASSWORD='service_account_password'
 ```
 
 Use a dedicated least-privilege account. The RemoteControl API must be enabled
-on the LimeSurvey instance.
+on the LimeSurvey instance. `LIMESURVEY_URL` must start with `https://`; the
+client refuses `http://` except for `localhost`, `127.0.0.1` and `::1`.
 
 ## CLI workflow
 

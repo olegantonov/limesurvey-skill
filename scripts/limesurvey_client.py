@@ -9,11 +9,49 @@ import base64
 import binascii
 from urllib import request as urllib_request
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 
 
 class LimeSurveyError(Exception):
     """Custom exception for LimeSurvey API errors"""
     pass
+
+
+# Plain http:// is accepted only for these hosts, for local testing.
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def validate_url(url):
+    """
+    Refuse endpoints that would send the login and password without TLS.
+
+    Only https:// is accepted. http:// is accepted only for localhost,
+    127.0.0.1 and ::1, for local testing.
+
+    Raises:
+        LimeSurveyError: If the URL does not meet these rules
+    """
+    try:
+        parts = urlsplit(str(url or "").strip())
+        scheme = parts.scheme.lower()
+        host = (parts.hostname or "").lower()
+    except ValueError as exc:
+        raise LimeSurveyError(f"Endereço do LimeSurvey inválido: {exc}") from exc
+
+    if scheme == "https" and host:
+        return
+    if scheme == "http" and host in LOCAL_HOSTS:
+        return
+    if scheme == "http":
+        raise LimeSurveyError(
+            "Endereço recusado: o LimeSurvey precisa ser acessado por https://. "
+            "Com http://, o usuário e a senha seriam enviados sem criptografia. "
+            "http:// só é aceito para localhost, 127.0.0.1 ou ::1, em testes locais."
+        )
+    raise LimeSurveyError(
+        "Endereço do LimeSurvey inválido: use uma URL completa que comece com "
+        "https://, por exemplo https://survey.example.com/index.php/admin/remotecontrol."
+    )
 
 
 class LimeSurveyClient:
@@ -34,7 +72,12 @@ class LimeSurveyClient:
         Args:
             url: Full URL to the RemoteControl endpoint
                  Example: https://example.com/index.php/admin/remotecontrol
+                 Must use https://; http:// is accepted only for localhost.
+
+        Raises:
+            LimeSurveyError: If the URL is not https:// (see validate_url)
         """
+        validate_url(url)
         self.url = url
         self.timeout = timeout
         self.request_id = 0

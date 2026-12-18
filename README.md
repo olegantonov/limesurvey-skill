@@ -15,7 +15,9 @@ usando a API oficial RemoteControl 2.
 - **Credenciais na sua máquina.** O agente lê `LIMESURVEY_URL`,
   `LIMESURVEY_USER` e `LIMESURVEY_PASSWORD` das variáveis de ambiente do
   computador onde roda e envia login e senha apenas ao endereço configurado em
-  `LIMESURVEY_URL`.
+  `LIMESURVEY_URL`. O cliente só aceita endereços `https://` e recusa `http://`,
+  que mandaria login e senha sem criptografia. A exceção é `http://` para
+  `localhost`, `127.0.0.1` ou `::1`, em testes locais.
 - **Estado atual.** Versão 2.0.0, só com a biblioteca padrão do Python. Os
   testes automáticos simulam a API e não chamam nenhuma instância real.
 
@@ -64,8 +66,10 @@ lists the methods and their parameter order.
 - The scripts read `LIMESURVEY_URL`, `LIMESURVEY_USER` and `LIMESURVEY_PASSWORD`
   from environment variables on the machine where the agent runs.
 - The client sends the login and password only in the `get_session_key` call to
-  `LIMESURVEY_URL`. It does not check the URL scheme, so point the variable to
-  an `https://` endpoint.
+  `LIMESURVEY_URL`. The client accepts only `https://` endpoints and refuses
+  `http://`, which would send the login and password unencrypted. Plain
+  `http://` is accepted only for `localhost`, `127.0.0.1` and `::1`, for local
+  testing.
 - `SKILL.md` tells the agent to confirm the endpoint and survey ID before any
   change, and to add participants, send email or activate a survey only when you
   ask for that action.
@@ -148,9 +152,10 @@ come back as a dictionary with a `status` key.
 ## Current status
 
 - Version 2.0.0, from the `SKILL.md` metadata.
-- `tests/test_limesurvey_client.py` has six unit tests with a mocked HTTP layer:
-  the JSON-RPC payload and timeout, JSON-RPC errors, base64 decoding and binary
-  exports. No test calls a real LimeSurvey instance.
+- `tests/test_limesurvey_client.py` has eight unit tests with a mocked HTTP layer:
+  the JSON-RPC payload and timeout, JSON-RPC errors, base64 decoding, binary
+  exports and the `https://` check on the endpoint URL. No test calls a real
+  LimeSurvey instance.
 - GitHub Actions validates the skill with `skills-ref`, compiles the scripts,
   runs the tests and checks `limesurvey.py --help` on each push.
 
